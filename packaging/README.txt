@@ -18,4 +18,5 @@ The app is not signed by a known developer.
   Or remove the download quarantine: xattr -dr com.apple.quarantine WebDemoRune.app
 - Windows: SmartScreen > More info > Run anyway. Needs the WebView2 runtime
   (part of Windows 10/11).
-- Linux: needs WebKitGTK 4.1 and GTK 3 (Debian/Ubuntu: libwebkit2gtk-4.1-0).
+- Linux: needs WebKitGTK 4.1, GTK 3 and, on X11, libxkbcommon-x11
+  (Debian/Ubuntu: libwebkit2gtk-4.1-0 libxkbcommon-x11-0).

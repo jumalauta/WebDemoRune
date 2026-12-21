@@ -1,80 +1,84 @@
 # WebDemoRune
 
-Run a WebGL/JavaScript demo as a native app on macOS, Windows and Linux, without Electron. It follows [WebDemoExe](https://github.com/jumalauta/WebDemoExe), which does the same for Windows.
+Runs a WebGL/JavaScript demo as a native app on macOS, Windows and Linux without Electron. It's a cross-platform take on [WebDemoExe](https://github.com/jumalauta/WebDemoExe).
 
-- **Launcher dialog in [Rune](https://github.com/anomalyco/rune).** It shows the demo title, a Fullscreen checkbox, a window size (WebDemoExe only lists this as an idea), and Start/Quit buttons. Tab moves between controls and Enter or Space presses one.
-- **Small.** Releases use Rune's lean flat-core runtime, which draws straight on Metal, DX12 or Vulkan with system fonts. The whole app is about 1.7 MB (macOS) to 2 MB (Linux), and its zip is about 1 MB. An empty Electron app is 115–151 MB zipped.
-- **Demo in the system web view.** It uses WKWebView on macOS, WebView2 on Windows and WebKitGTK on Linux, through [wry](https://github.com/tauri-apps/wry). Rune draws its own UI on the GPU and has no browser engine, so the WebGL part runs here. The web view gets `demo/` from a loopback HTTP server (`http://127.0.0.1:<port>/`), which plays the role of WebDemoExe's virtual host. That server is a secure context and supports byte ranges, so video and audio seeking work. Audio autoplays without a click.
-- **Quitting.** Escape quits, unless `<propagatekeys/>` is set. Setting the URL hash to `webdemoexe_exit` also quits, which jml-engine demos do when they end. Each run uses a throwaway browser profile, deleted on exit.
+- **Launcher:** a [Rune](https://github.com/anomalyco/rune) dialog with the title, a Fullscreen checkbox, window sizes, and Start and Quit buttons.
+- **Player:** the system web view ([wry](https://github.com/tauri-apps/wry): WKWebView, WebView2 or WebKitGTK). It loads `demo/` from a loopback HTTP server, which supports byte ranges, and audio autoplays.
+- **Quitting:** Escape quits, unless `<propagatekeys/>` is set. A URL hash of `webdemoexe_exit` also quits; jml-engine demos set it when they end.
 
-## Layout
+## Compared
 
-| Platform | Release zip contents |
+| | Zipped, without demo | macOS | Windows | Linux |
+| --- | --- | --- | --- | --- |
+| Electron 45 | 115–151 MB | Chromium, bundled | Chromium, bundled | Chromium, bundled |
+| WebDemoExe | 0.4 MB | — | WebView2 | — |
+| WebDemoRune | 0.9–1.1 MB | WKWebView | WebView2 | WebKitGTK |
+
+Each engine matches a familiar browser:
+- **Chromium and WebView2:** Google Chrome, and Microsoft Edge, which WebView2 comes from.
+- **WKWebView:** Safari.
+- **WebKitGTK:** WebKit, Safari's engine, as in GNOME Web.
+
+Electron ships the same Chromium version everywhere. The system web views update with the OS (WebView2 updates itself), so a demo should be tested in Chrome or Edge and in Safari. On Linux, audio and video go through the system's GStreamer codecs. WebDemoExe also needs the .NET Framework that ships with Windows.
+
+## Release layout
+
+| Platform | Zip contents |
 | --- | --- |
-| macOS | `WebDemoRune.app` (Apple Silicon). The demo is in `Contents/Resources/{webdemorune.xml,demo/}`. |
+| macOS | `WebDemoRune.app` (Apple Silicon); the demo goes in `Contents/Resources/{webdemorune.xml,demo/}` |
 | Windows | `webdemorune.exe`, `webdemorune.xml`, `demo/` |
-| Linux | `webdemorune`, `webdemorune.xml`, `demo/`. Needs WebKitGTK 4.1 and GTK 3. |
+| Linux | `webdemorune`, `webdemorune.xml`, `demo/`; needs WebKitGTK 4.1, GTK 3 and, on X11, libxkbcommon-x11 |
 
-Put the demo's `index.html` and files in `demo/`. On macOS, `demo/` sits inside the bundle so that Gatekeeper's App Translocation can never separate the app from its demo. The [jml-engine](https://github.com/jumalauta/jml-engine-webgl) script `release-rune.sh` does this for all three platforms.
+jml-engine's `release-rune.sh` fills these in. The config and `demo/` are looked up next to the executable, then in the macOS bundle's `Contents/Resources`, then in the working directory.
 
 ## webdemorune.xml
 
-This file uses WebDemoExe's format, so an existing `webdemoexe.xml` also works. Writing a boolean as an empty element, like `<autostart/>`, means true.
+It uses WebDemoExe's format, and `webdemoexe.xml` also works. An empty element such as `<autostart/>` means true. `<domain>` is ignored.
 
 ```xml
 <webdemorune>
-  <title>My Demo</title>              <!-- launcher and window title -->
-  <fullscreen>true</fullscreen>       <!-- launcher default; used by autostart -->
-  <width>1920</width><height>1080</height>  <!-- window size when not fullscreen -->
-  <autostart/>                        <!-- skip the launcher -->
-  <propagatekeys/>                    <!-- Escape goes to the demo -->
-  <devtools/>                         <!-- allow the web inspector -->
-  <allowrunninginsecurecontent/>      <!-- Windows only -->
-  <port>0</port>                      <!-- loopback port, 0 = any free -->
+  <title>My Demo</title>
+  <fullscreen>true</fullscreen>            <!-- launcher default -->
+  <width>1920</width><height>1080</height> <!-- windowed size -->
+  <autostart/>                             <!-- skip the launcher -->
+  <propagatekeys/>                         <!-- Escape goes to the demo -->
+  <devtools/>                              <!-- web inspector -->
+  <allowrunninginsecurecontent/>           <!-- Windows only -->
+  <port>0</port>                           <!-- 0 = any free port -->
 </webdemorune>
 ```
-
-WebDemoExe's `<domain>` setting is ignored here, because the demo is served from `127.0.0.1`.
 
 ## Command line
 
 ```text
-webdemorune                    launcher (or the demo at once with <autostart/>)
+webdemorune                                   launcher, or the demo with <autostart/>
 webdemorune --play [--fullscreen|--windowed] [--size 1920x1080]
-webdemorune --base DIR         read DIR/webdemorune.xml and DIR/demo instead of the default lookup
-webdemorune --check SECONDS [--visible]   load the demo in a hidden web view, print its status, exit 0/1
-webdemorune --serve            print the demo URL and serve it, for testing in any browser
-webdemorune --snap out.png [--scene windowed|missing] [--settle]   render the launcher headless (full builds)
-webdemorune --tree tree.json   dump the launcher's element and accessibility tree (full builds)
+webdemorune --base DIR                        use DIR/webdemorune.xml and DIR/demo
+webdemorune --check SECS [--visible]          load the demo headless; exit 0 if it ran cleanly
+webdemorune --serve                           serve the demo for any browser
+webdemorune --snap out.png [--scene NAME] [--settle]   render the launcher (--features full)
+webdemorune --tree tree.json                  dump the launcher's element tree (--features full)
 ```
 
-`--check` passes when the page finishes loading with a WebGL canvas, no uncaught errors, no failed resource loads, no `console.error` output, and no "ERROR" in the title. A page that asks to quit ends the check early. A hidden window gets no animation frames, so `frames` stays 0 there. On Linux, a hidden GTK window also has a 0×0 viewport. Under Xvfb, use `xvfb-run -a webdemorune --check 20 --visible`: the window is still headless, gets real frames, and the check then also requires that frames were drawn. For pixels, use `--serve` and a headless browser, or `xwd` on the Xvfb display.
-
-By default the config and `demo/` are looked up in this order: next to the executable, then the macOS bundle's `Contents/Resources`, then the working directory.
-
-## Lean and full builds
-
-Releases are lean. Flat-core keeps a few element properties (layout, fills, borders, text, hover, focus, press) and leaves out Rune's component kit, app-level key handlers, quit call and headless tooling. So the launcher draws its controls from plain elements, and Start and Quit end the process themselves. Escape doesn't close the dialog, but the window's close button does.
-
-The view uses only what flat-core shares with Rune's full runtime, so `--features full` builds the same dialog on the full runtime (about 13 MB). That build adds the unit tests, `--snap`, `--tree` and `--list-scenes`, plus Enter to start and Escape to quit. A lean build given those flags says it needs `--features full`. On Linux, the lean launcher itself can be checked headless under Xvfb, where Mesa provides Vulkan.
-
-Rune comes from the [mrautio/rune](https://github.com/mrautio/rune/tree/draw-when-visible) fork, pinned to a commit that makes flat-core draw when its window becomes visible. Without it the macOS launcher, whose first frames come before the window is shown, stays empty.
-
+`--check` passes when the page loads a WebGL canvas without errors, failed requests or `console.error`. Under Xvfb, add `--visible` so that frames are drawn, and the check then also requires them.
 
 ## Building
 
-All builds need Rust 1.99.1 (pinned in `rust-toolchain.toml`) and Rune, pinned to a `dev` revision in `Cargo.toml`.
+Rust 1.99.1 is pinned in `rust-toolchain.toml`.
 
 ```sh
 cargo test && cargo test --features full
-cargo run --features full -- --base tests/fixtures/webgl --snap launcher.png --settle
-scripts/build-macos.sh                     # dist/webdemorune-macos.zip (Apple Silicon; ARCHS="aarch64 x86_64" for universal)
-scripts/build-linux.sh                     # dist/webdemorune-linux.zip, built in Docker (PLATFORM=linux/arm64 also works)
+scripts/build-macos.sh   # dist/webdemorune-macos.zip; ARCHS="aarch64 x86_64" for universal
+scripts/build-linux.sh   # dist/webdemorune-linux.zip, built in Docker
 cargo build --release && scripts/package.sh windows target/release/webdemorune.exe   # on Windows
 ```
 
-CI (`.github/workflows/release.yml`) builds all three platforms, runs the headless checks against `tests/fixtures`, and publishes the zips and `SHA256SUMS` when a `v*` tag is pushed.
+- **Rune fork:** Rune comes from the [mrautio/rune](https://github.com/mrautio/rune/tree/draw-when-visible) fork. Its fix makes flat-core draw once its window is visible; without it the macOS launcher stays empty.
+- **CI:** `.github/workflows/release.yml` builds and checks all three platforms. A `v*` tag publishes the zips and `SHA256SUMS`.
 
 ## Signing
 
-The macOS app is not signed. Its binary keeps only the ad-hoc linker signature that Apple Silicon needs. Signing the bundle would also seal the demo files, and the demo is added later. So users get "Open Anyway" in System Settings › Privacy & Security, or right click › Open. Running `xattr -dr com.apple.quarantine WebDemoRune.app` also works. `release-rune.sh` can sign the finished demo app on a Mac when `CODESIGN_IDENTITY` is set. Windows shows SmartScreen's "Run anyway".
+Releases are unsigned, because signing would seal the demo files that are added afterwards.
+
+- **macOS:** open the app with System Settings › Privacy & Security › Open Anyway, or run `xattr -dr com.apple.quarantine WebDemoRune.app`. `release-rune.sh` can sign the finished app when `CODESIGN_IDENTITY` is set.
+- **Windows:** SmartScreen offers "Run anyway".

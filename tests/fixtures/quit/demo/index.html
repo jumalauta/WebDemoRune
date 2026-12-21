@@ -4,11 +4,19 @@
   <body style="margin:0;background:#000">
     <canvas width="320" height="180"></canvas>
     <script>
-      // Ends like a jml-engine demo: WebDemoExe's exit signal in the URL hash.
+      // Animates and then ends like a jml-engine demo: WebDemoExe's exit signal in the URL hash.
+      // A hidden window gets no animation frames, so a timer ends it there.
       const gl = document.querySelector('canvas').getContext('webgl');
-      gl.clearColor(1, 0, 0.4, 1);
-      gl.clear(gl.COLOR_BUFFER_BIT);
-      setTimeout(() => { window.location.hash = 'webdemoexe_exit'; }, 1500);
+      const quit = () => { window.location.hash = 'webdemoexe_exit'; };
+      let drawn = 0;
+      function frame(t) {
+        gl.clearColor(1, 0, 0.4 + 0.4 * Math.sin(t / 300), 1);
+        gl.clear(gl.COLOR_BUFFER_BIT);
+        if (++drawn < 30) requestAnimationFrame(frame);
+        else quit();
+      }
+      requestAnimationFrame(frame);
+      setTimeout(quit, 5000);
     </script>
   </body>
 </html>

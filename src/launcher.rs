@@ -13,6 +13,7 @@
 
 use std::path::PathBuf;
 use std::sync::OnceLock;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use rune::{AppSpec, Cx, El, col, el, row, text};
 use rune_core::{Color, TextStyle, hex};
@@ -32,6 +33,13 @@ pub struct LaunchContext {
 }
 
 static CONTEXT: OnceLock<LaunchContext> = OnceLock::new();
+
+/// Set when the dialog's view is first built, which Rune does only once its window and GPU are
+/// up. Rune's lean runtime returns without a word when it cannot open a window.
+static SHOWN: AtomicBool = AtomicBool::new(false);
+
+/// Printed when the dialog could not open; CI checks for it.
+pub const NO_WINDOW: &str = "the launcher window could not be opened";
 
 pub struct Launcher {
     pub title: String,
@@ -151,6 +159,7 @@ fn size_label((w, h): (u32, u32)) -> String {
 }
 
 pub fn view(s: &Launcher, _cx: &mut Cx<Launcher>) -> El {
+    SHOWN.store(true, Ordering::Relaxed);
     let p = palette();
 
     let header = col()
@@ -332,6 +341,32 @@ pub fn run(ctx: LaunchContext) {
     let title = ctx.cfg.title.clone();
     let _ = CONTEXT.set(ctx);
     rune::run(AppSpec { title: title.into(), ..spec() });
+    if !SHOWN.load(Ordering::Relaxed) {
+        play_without_launcher();
+    }
+}
+
+/// The dialog never opened (on Linux: no Wayland session and no libxkbcommon-x11 for X11, or no
+/// GPU surface). Play the demo with its configured settings instead of quitting silently.
+fn play_without_launcher() -> ! {
+    let Some(ctx) = CONTEXT.get() else { std::process::exit(1) };
+    let s = Launcher::new(&ctx.cfg, ctx.base.clone());
+    eprintln!(
+        "webdemorune: {NO_WINDOW} (Linux needs a Wayland session or libxkbcommon-x11-0); playing the demo with its configured settings"
+    );
+    if let Some(problem) = &s.problem {
+        eprintln!("webdemorune: {problem}");
+        std::process::exit(1);
+    }
+    let status = std::env::current_exe()
+        .and_then(|exe| std::process::Command::new(exe).args(s.options().to_args(&s.base)).status());
+    match status {
+        Ok(status) => std::process::exit(status.code().unwrap_or(1)),
+        Err(e) => {
+            eprintln!("webdemorune: could not start the player: {e}");
+            std::process::exit(1)
+        }
+    }
 }
 
 #[cfg(all(test, feature = "full"))]
