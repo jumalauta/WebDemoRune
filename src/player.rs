@@ -149,6 +149,9 @@ fn play(cfg: &Config, base: &Path, opts: PlayOptions, check: Option<Check>) -> R
     if opts.fullscreen && !hidden {
         wb = wb.with_fullscreen(Some(Fullscreen::Borderless(None)));
     }
+    if let Some(icon) = window_icon() {
+        wb = wb.with_window_icon(Some(icon));
+    }
     let window = wb.build(&event_loop).map_err(|e| format!("Could not open the demo window: {e}"))?;
 
     // A throwaway browser profile, removed on exit as WebDemoExe does: nothing is written next
@@ -244,6 +247,24 @@ fn play(cfg: &Config, base: &Path, opts: PlayOptions, check: Option<Check>) -> R
 }
 
 /// The page status `CHECK_SCRIPT` posts, judged without a JSON parser: the fields are fixed.
+/// The Jumalauta fist for the title bar and taskbar (`scripts/make-icons.sh` makes both sources).
+/// macOS windows show the bundle's icon instead.
+#[cfg(windows)]
+fn window_icon() -> Option<tao::window::Icon> {
+    use tao::platform::windows::IconExtWindows;
+    tao::window::Icon::from_resource(1, None).ok()
+}
+
+#[cfg(all(unix, not(target_os = "macos")))]
+fn window_icon() -> Option<tao::window::Icon> {
+    tao::window::Icon::from_rgba(include_bytes!("../packaging/icon-64.rgba").to_vec(), 64, 64).ok()
+}
+
+#[cfg(target_os = "macos")]
+fn window_icon() -> Option<tao::window::Icon> {
+    None
+}
+
 fn check_passed(status: &str, need_frames: bool) -> bool {
     let after = |key: &str| status.find(key).map(|i| &status[i + key.len()..]);
     let canvas_ok = after("\"canvas\":[").and_then(|rest| rest.split(']').next()).is_some_and(|dims| {

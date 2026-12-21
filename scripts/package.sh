@@ -23,6 +23,7 @@ case "$PLATFORM" in
     cp "$BINARY" "$APP/MacOS/webdemorune"
     sed -e "s/@NAME@/WebDemoRune/g" -e "s/@BUNDLE_ID@/fi.jumalauta.webdemorune/g" -e "s/@VERSION@/${VERSION}/g" \
       "$ROOT/packaging/Info.plist" > "$APP/Info.plist"
+    cp "$ROOT/packaging/AppIcon.icns" "$APP/Resources/AppIcon.icns"
     RES="$APP/Resources"
     ;;
   windows)
@@ -31,6 +32,7 @@ case "$PLATFORM" in
     ;;
   linux)
     cp "$BINARY" "$STAGE/webdemorune"
+    cp "$ROOT/packaging/icon.png" "$STAGE/webdemorune.png"
     RES="$STAGE"
     ;;
   *)
@@ -45,6 +47,12 @@ cp "$ROOT/packaging/webdemorune.xml" "$RES/webdemorune.xml"
 cp "$ROOT/packaging/demo-placeholder.html" "$RES/demo/index.html"
 sed -e "s/@VERSION@/${VERSION}/g" -e "s/@PLATFORM@/${PLATFORM}/g" "$ROOT/packaging/README.txt" > "$STAGE/README.txt"
 find "$STAGE" -name webdemorune -type f -exec chmod 755 {} +
+
+if [ "$PLATFORM" = macos ]; then
+  # Seal the bundle with an ad-hoc signature: without it a downloaded copy is "damaged".
+  codesign --force --sign - "$STAGE/WebDemoRune.app"
+  codesign --verify --strict "$STAGE/WebDemoRune.app"
+fi
 
 if command -v zip >/dev/null; then
   # -y keeps symlinks, -X drops macOS extended attributes; unix permissions are kept.

@@ -29,7 +29,7 @@ Electron ships the same Chromium version everywhere. The system web views update
 | --- | --- |
 | macOS | `WebDemoRune.app` (Apple Silicon); the demo goes in `Contents/Resources/{webdemorune.xml,demo/}` |
 | Windows | `webdemorune.exe`, `webdemorune.xml`, `demo/` |
-| Linux | `webdemorune`, `webdemorune.xml`, `demo/`; needs WebKitGTK 4.1, GTK 3 and, on X11, libxkbcommon-x11 |
+| Linux | `webdemorune`, `webdemorune.png` (icon), `webdemorune.xml`, `demo/`; needs WebKitGTK 4.1, GTK 3 and, on X11, libxkbcommon-x11 |
 
 jml-engine's `release-rune.sh` fills these in. The config and `demo/` are looked up next to the executable, then in the macOS bundle's `Contents/Resources`, then in the working directory.
 
@@ -75,11 +75,12 @@ scripts/build-linux.sh   # dist/webdemorune-linux.zip, built in Docker
 cargo build --release && scripts/package.sh windows target/release/webdemorune.exe   # on Windows
 ```
 
+- **Icon:** the Jumalauta fist, from `packaging/icon.svg`. `scripts/make-icons.sh` regenerates the Windows, macOS and Linux icons from it.
 - **CI:** `.github/workflows/release.yml` builds and checks all three platforms. A `v*` tag publishes the zips and `SHA256SUMS`.
 
 ## Signing
 
-Releases are unsigned, because signing would seal the demo files that are added afterwards.
+Releases have no developer signature. The macOS app is ad hoc signed: without that seal, macOS calls a downloaded copy "damaged". Adding a demo breaks the seal, so `release-rune.sh` signs the finished app again (`codesign` on a Mac, [rcodesign](https://github.com/indygreg/apple-platform-rs) elsewhere).
 
-- **macOS:** open the app with System Settings › Privacy & Security › Open Anyway, or run `xattr -dr com.apple.quarantine WebDemoRune.app`. `release-rune.sh` can sign the finished app when `CODESIGN_IDENTITY` is set.
+- **macOS:** open the app with System Settings › Privacy & Security › Open Anyway, or run `xattr -dr com.apple.quarantine WebDemoRune.app`. With `CODESIGN_IDENTITY` set, `release-rune.sh` signs with a Developer ID instead.
 - **Windows:** SmartScreen offers "Run anyway".

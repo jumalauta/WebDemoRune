@@ -18,6 +18,9 @@ full = [
     "rune/wayland-csd-title",
 ]
 
+[build-dependencies]
+embed-resource = "3.0.12"
+
 [dependencies]
 rune-core = { git = "https://github.com/anomalyco/rune", rev = "1e10465ef2078995a5234b7bff2149de7c953667" }
 tao = "0.38.0"

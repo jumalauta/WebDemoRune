@@ -21,10 +21,10 @@ if [ "${#BINS[@]}" -eq 1 ]; then
 else
   lipo -create -output "$OUT_BIN" "${BINS[@]}"
 fi
-# Each slice keeps its ad-hoc linker signature (all Apple Silicon needs to run it) and the
-# .app is left unsigned, so a demo release can replace Contents/Resources/demo without
-# breaking a seal: Gatekeeper then offers "Open Anyway" rather than calling the app damaged.
-# Sign the finished demo app instead (release-rune.sh: CODESIGN_IDENTITY).
+# package.sh ad-hoc signs the whole .app. The linker's signature on the binary alone isn't
+# enough: it says the bundle's files are sealed, and a downloaded app whose seal is missing or
+# broken is "damaged" to Gatekeeper. A demo release changes Contents/Resources, so
+# release-rune.sh signs the finished app again.
 lipo -info "$OUT_BIN"
 
 scripts/package.sh macos "$OUT_BIN" dist
