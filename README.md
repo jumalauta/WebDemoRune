@@ -14,7 +14,7 @@ Runs a WebGL/JavaScript demo as a native app on macOS, Windows and Linux without
 | --- | --- | --- | --- | --- |
 | Electron 45 | 115–151 MB | Chromium, bundled | Chromium, bundled | Chromium, bundled |
 | WebDemoExe | 0.4 MB | — | WebView2 | — |
-| WebDemoRune | 0.9–1.1 MB | WKWebView | WebView2 | WebKitGTK |
+| WebDemoRune | 0.8–1.1 MB | WKWebView | WebView2 | WebKitGTK |
 
 Each engine matches a familiar browser:
 - **Chromium and WebView2:** Google Chrome, and Microsoft Edge, which WebView2 comes from.
