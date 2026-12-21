@@ -73,7 +73,6 @@ scripts/build-linux.sh   # dist/webdemorune-linux.zip, built in Docker
 cargo build --release && scripts/package.sh windows target/release/webdemorune.exe   # on Windows
 ```
 
-- **Rune fork:** Rune comes from the [mrautio/rune](https://github.com/mrautio/rune/tree/draw-when-visible) fork. Its fix makes flat-core draw once its window is visible; without it the macOS launcher stays empty.
 - **CI:** `.github/workflows/release.yml` builds and checks all three platforms. A `v*` tag publishes the zips and `SHA256SUMS`.
 
 ## Signing

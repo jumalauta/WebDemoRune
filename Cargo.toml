@@ -19,7 +19,7 @@ full = [
 ]
 
 [dependencies]
-rune-core = { git = "https://github.com/mrautio/rune", rev = "dce81b244577031cfba4fbad3b74f7b8e34634b5" }
+rune-core = { git = "https://github.com/anomalyco/rune", rev = "1e10465ef2078995a5234b7bff2149de7c953667" }
 tao = "0.38.0"
 tiny_http = "0.12.0"
 wry = "0.58.2"
@@ -27,13 +27,13 @@ wry = "0.58.2"
 # Rune's lean flat-core runtime (as its hello-400k example): one window, flexbox, system fonts,
 # hover/focus/press, drawn straight on the platform GPU API.
 [target.'cfg(target_os = "macos")'.dependencies]
-rune = { git = "https://github.com/mrautio/rune", rev = "dce81b244577031cfba4fbad3b74f7b8e34634b5", default-features = false, features = ["flat-core", "direct-metal"] }
+rune = { git = "https://github.com/anomalyco/rune", rev = "1e10465ef2078995a5234b7bff2149de7c953667", default-features = false, features = ["flat-core", "direct-metal"] }
 
 [target.'cfg(windows)'.dependencies]
-rune = { git = "https://github.com/mrautio/rune", rev = "dce81b244577031cfba4fbad3b74f7b8e34634b5", default-features = false, features = ["flat-core", "direct-dx12"] }
+rune = { git = "https://github.com/anomalyco/rune", rev = "1e10465ef2078995a5234b7bff2149de7c953667", default-features = false, features = ["flat-core", "direct-dx12"] }
 
 [target.'cfg(not(any(target_os = "macos", windows)))'.dependencies]
-rune = { git = "https://github.com/mrautio/rune", rev = "dce81b244577031cfba4fbad3b74f7b8e34634b5", default-features = false, features = ["flat-core", "direct-vulkan", "x11"] }
+rune = { git = "https://github.com/anomalyco/rune", rev = "1e10465ef2078995a5234b7bff2149de7c953667", default-features = false, features = ["flat-core", "direct-vulkan", "x11"] }
 
 # Size first: the launcher draws a few rectangles and the demo runs in the system web view.
 [profile.release]
