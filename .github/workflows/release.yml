@@ -1,0 +1,131 @@
+name: build
+
+# Every push and pull request builds and checks all three platforms; a v* tag also publishes
+# webdemorune-{macos,windows,linux}.zip and SHA256SUMS as a GitHub release. Pin those sums in
+# jml-engine-webgl's release-rune.sh.
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: macos
+            os: macos-14
+          - platform: linux
+            os: ubuntu-22.04
+          - platform: windows
+            os: windows-2022
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Toolchain (rust-toolchain.toml)
+        run: rustup show active-toolchain || rustup toolchain install
+
+      - name: Linux packages
+        if: matrix.platform == 'linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libwebkit2gtk-4.1-dev libgtk-3-dev libxdo-dev \
+            xvfb libgl1-mesa-dri mesa-vulkan-drivers gstreamer1.0-plugins-good
+
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: ${{ matrix.os }}-cargo-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}
+
+      # Releases use Rune's lean flat-core runtime; `--features full` runs the same launcher view
+      # on the full runtime for its unit tests and headless snapshots.
+      - name: Test
+        run: |
+          cargo test --locked
+          cargo test --locked --features full
+          cargo build --locked --features full
+          FULL=target/debug/webdemorune
+          [ "${{ matrix.platform }}" = windows ] && FULL=$FULL.exe
+          echo "FULL=$FULL" >> "$GITHUB_ENV"
+
+      - name: Build and package (macOS, Apple Silicon)
+        if: matrix.platform == 'macos'
+        run: |
+          scripts/build-macos.sh
+          echo "BIN=dist/webdemorune-macos/WebDemoRune.app/Contents/MacOS/webdemorune" >> "$GITHUB_ENV"
+
+      - name: Build and package
+        if: matrix.platform != 'macos'
+        run: |
+          cargo build --release --locked
+          EXE=target/release/webdemorune
+          [ "${{ matrix.platform }}" = windows ] && EXE=$EXE.exe
+          scripts/package.sh ${{ matrix.platform }} "$EXE" dist
+          echo "BIN=$EXE" >> "$GITHUB_ENV"
+
+      - name: Headless checks
+        run: |
+          # Linux runs under Xvfb, where a visible window is still headless and gets animation
+          # frames, so its web view checks also require drawn frames (--visible).
+          VISIBLE=""; [ "${{ matrix.platform }}" = linux ] && VISIBLE=--visible
+          run() { if [ "${{ matrix.platform }}" = linux ]; then xvfb-run -a "$@"; else "$@"; fi; }
+          # The launcher view renders and lists its controls (full runtime build)
+          run "$FULL" --base tests/fixtures/webgl --snap launcher.png --settle
+          run "$FULL" --base tests/fixtures/webgl --tree tree.json --settle
+          grep -q '"start"' tree.json
+          # The shipped lean launcher opens a window and stays up until it is closed
+          if [ "${{ matrix.platform }}" = linux ]; then
+            set +e; timeout 8 xvfb-run -a "$BIN" --base tests/fixtures/webgl; code=$?; set -e
+            [ "$code" = 124 ] || { echo "lean launcher exited with $code"; exit 1; }
+          fi
+          # The system web view loads a WebGL page from the demo server without errors
+          run "$BIN" --base tests/fixtures/webgl --check 10 $VISIBLE
+          # A page ending with WebDemoExe's exit signal (as jml-engine demos do) quits the player
+          out=$(run "$BIN" --base tests/fixtures/quit --check 30 $VISIBLE 2>&1); echo "$out"
+          grep -q "the page asked to quit" <<<"$out"
+          # ...and the check fails on a page without WebGL
+          if run "$BIN" --base "dist/webdemorune-${{ matrix.platform }}$([ "${{ matrix.platform }}" = macos ] && echo /WebDemoRune.app/Contents/Resources)" --check 5; then
+            echo "check passed on the placeholder page"; exit 1
+          fi
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: webdemorune-${{ matrix.platform }}
+          path: |
+            dist/webdemorune-${{ matrix.platform }}.zip
+            launcher.png
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-22.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+          merge-multiple: true
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd artifacts
+          sha256sum webdemorune-*.zip > SHA256SUMS
+          cat SHA256SUMS
+          gh release create "${{ github.ref_name }}" --repo "${{ github.repository }}" \
+            --title "WebDemoRune ${{ github.ref_name }}" --generate-notes webdemorune-*.zip SHA256SUMS

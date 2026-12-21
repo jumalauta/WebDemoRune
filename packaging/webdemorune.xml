@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- WebDemoRune settings. Same format as WebDemoExe's webdemoexe.xml. -->
+<webdemorune>
+  <!-- Window and launcher title -->
+  <title>WebDemoRune</title>
+  <!-- Fullscreen preselected in the launcher (and used with autostart) -->
+  <fullscreen>true</fullscreen>
+  <!-- Window size when not fullscreen -->
+  <width>1280</width>
+  <height>720</height>
+  <!-- Uncomment to skip the launcher dialog and start the demo at once -->
+  <!-- <autostart/> -->
+  <!-- Uncomment to let Escape reach the demo instead of quitting -->
+  <!-- <propagatekeys/> -->
+  <!-- Uncomment to allow the web inspector (right click > Inspect) -->
+  <!-- <devtools/> -->
+</webdemorune>

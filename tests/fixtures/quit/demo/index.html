@@ -1,0 +1,14 @@
+<!doctype html>
+<html>
+  <head><meta charset="utf-8" /><title>quit fixture</title></head>
+  <body style="margin:0;background:#000">
+    <canvas width="320" height="180"></canvas>
+    <script>
+      // Ends like a jml-engine demo: WebDemoExe's exit signal in the URL hash.
+      const gl = document.querySelector('canvas').getContext('webgl');
+      gl.clearColor(1, 0, 0.4, 1);
+      gl.clear(gl.COLOR_BUFFER_BIT);
+      setTimeout(() => { window.location.hash = 'webdemoexe_exit'; }, 1500);
+    </script>
+  </body>
+</html>

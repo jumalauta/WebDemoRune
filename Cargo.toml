@@ -1,0 +1,44 @@
+[package]
+name = "webdemorune"
+version = "0.1.0"
+edition = "2024"
+license = "Zlib"
+description = "Run WebGL/JavaScript demos as native apps: a Rune launcher dialog plus a system webview player"
+publish = false
+
+[features]
+default = []
+# The full Rune runtime instead of the lean flat-core one, for the same launcher view code:
+# unit tests (`cargo test --features full`) and Rune's headless tooling (--snap, --tree,
+# --list-scenes). About 13 MB instead of about 2 MB, so releases stay lean.
+full = [
+    "rune/full-runtime", "rune/tooling", "rune/a11y-tree", "rune/accessibility", "rune/autohint",
+    "rune/cpu-boot", "rune/desktop-shell", "rune/embedded-fonts", "rune/png", "rune/text-full",
+    "rune/uber-shaders", "rune/wgsl-compiler", "rune/x11", "rune/wayland-csd-frame",
+    "rune/wayland-csd-title",
+]
+
+[dependencies]
+rune-core = { git = "https://github.com/mrautio/rune", rev = "dce81b244577031cfba4fbad3b74f7b8e34634b5" }
+tao = "0.38.0"
+tiny_http = "0.12.0"
+wry = "0.58.2"
+
+# Rune's lean flat-core runtime (as its hello-400k example): one window, flexbox, system fonts,
+# hover/focus/press, drawn straight on the platform GPU API.
+[target.'cfg(target_os = "macos")'.dependencies]
+rune = { git = "https://github.com/mrautio/rune", rev = "dce81b244577031cfba4fbad3b74f7b8e34634b5", default-features = false, features = ["flat-core", "direct-metal"] }
+
+[target.'cfg(windows)'.dependencies]
+rune = { git = "https://github.com/mrautio/rune", rev = "dce81b244577031cfba4fbad3b74f7b8e34634b5", default-features = false, features = ["flat-core", "direct-dx12"] }
+
+[target.'cfg(not(any(target_os = "macos", windows)))'.dependencies]
+rune = { git = "https://github.com/mrautio/rune", rev = "dce81b244577031cfba4fbad3b74f7b8e34634b5", default-features = false, features = ["flat-core", "direct-vulkan", "x11"] }
+
+# Size first: the launcher draws a few rectangles and the demo runs in the system web view.
+[profile.release]
+opt-level = "z"
+lto = "fat"
+codegen-units = 1
+panic = "abort"
+strip = true
