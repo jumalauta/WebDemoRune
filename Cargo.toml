@@ -1,6 +1,6 @@
 [package]
 name = "webdemorune"
-version = "0.1.0"
+version = "0.1.1"
 edition = "2024"
 license = "Zlib"
 description = "Run WebGL/JavaScript demos as native apps: a Rune launcher dialog plus a system webview player"
