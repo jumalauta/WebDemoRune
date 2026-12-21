@@ -1,5 +1,7 @@
 # WebDemoRune
 
+[![build](https://github.com/jumalauta/WebDemoRune/actions/workflows/release.yml/badge.svg?branch=main)](https://github.com/jumalauta/WebDemoRune/actions/workflows/release.yml?query=branch%3Amain)
+
 Runs a WebGL/JavaScript demo as a native app on macOS, Windows and Linux without Electron. It's a cross-platform take on [WebDemoExe](https://github.com/jumalauta/WebDemoExe).
 
 - **Launcher:** a [Rune](https://github.com/anomalyco/rune) dialog with the title, a Fullscreen checkbox, window sizes, and Start and Quit buttons.
