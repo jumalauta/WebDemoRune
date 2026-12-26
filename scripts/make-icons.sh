@@ -4,6 +4,7 @@
 #   AppIcon.icns   macOS bundle icon (16-1024 px, with Apple's ~10% margin)
 #   icon.png       Linux, shipped in the zip for .desktop files (256 px)
 #   icon-64.rgba   Linux player window icon, raw 64x64 RGBA pixels
+#   ../android/res Android adaptive launcher icon: the logo as a vector on black
 # Needs Docker (librsvg, ImageMagick, Pillow) and, for the .icns, macOS's iconutil.
 set -euo pipefail
 cd "$(dirname "$0")/../packaging"
@@ -26,6 +27,30 @@ docker run --rm -v "$PWD":/p -w /p ubuntu:24.04 bash -c '
   done
   chown -R '"$(id -u):$(id -g)"' icon.ico icon.png icon-64.rgba iconset.tmp
 '
+# Android: the disc (609.08 units wide) fills the adaptive icon's 72dp of 108dp, centred.
+path=$(sed -n 's/.* d="\([^"]*\)".*/\1/p' icon.svg)
+mkdir -p ../android/res/drawable ../android/res/mipmap-anydpi-v26
+cat > ../android/res/drawable/ic_launcher_foreground.xml <<XML
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Made by scripts/make-icons.sh from packaging/icon.svg -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="913.62" android:viewportHeight="913.62">
+    <group android:translateX="84.385" android:translateY="-41.0">
+        <path android:fillColor="#FFFFFF" android:pathData="M77.425,497.81a295,295 0 1,0 590,0a295,295 0 1,0 -590,0z" />
+        <path android:fillColor="#000000" android:pathData="${path}" />
+    </group>
+</vector>
+XML
+cat > ../android/res/mipmap-anydpi-v26/ic_launcher.xml <<XML
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Made by scripts/make-icons.sh -->
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+    <background android:drawable="@android:color/black" />
+    <foreground android:drawable="@drawable/ic_launcher_foreground" />
+</adaptive-icon>
+XML
+
 mv iconset.tmp AppIcon.iconset
 iconutil -c icns AppIcon.iconset -o AppIcon.icns
 rm -rf AppIcon.iconset
