@@ -1,9 +1,9 @@
 name: build
 
-# Pushes to main and pull requests build and check all three platforms, unless they change only
+# Pushes to main and pull requests build and check all platforms, unless they change only
 # Markdown docs or LICENSE. A v* tag always builds (GitHub doesn't apply path filters to tag
-# pushes) and also publishes webdemorune-{macos,windows,linux}.zip and SHA256SUMS as a GitHub
-# release. Pin those sums in jml-engine-webgl's release-rune.sh.
+# pushes) and also publishes webdemorune-{macos,windows,linux,android}.zip and SHA256SUMS as a
+# GitHub release. Pin those sums in jml-engine-webgl's release-rune.sh.
 on:
   push:
     branches: [main]
@@ -134,9 +134,59 @@ jobs:
           name: launcher-${{ matrix.platform }}
           path: launcher.png
 
+  # The Android player needs no Rust: Java built with the runner's Android SDK, then checked on
+  # an emulator (x86_64 with KVM, software GPU) as the desktop players are checked.
+  android:
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Build and package
+        run: scripts/build-android.sh
+
+      - name: Start an emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' |
+            sudo tee /etc/udev/rules.d/99-kvm4all.rules >/dev/null
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          TOOLS="$ANDROID_HOME/cmdline-tools/latest/bin"
+          IMAGE="system-images;android-34;google_apis;x86_64"
+          # Not `yes | sdkmanager`: under pipefail, yes's broken pipe would fail the step
+          "$TOOLS/sdkmanager" --install emulator "$IMAGE" < <(yes 2>/dev/null) >/dev/null
+          # The runner sets XDG_CONFIG_HOME, which avdmanager follows and the emulator doesn't: without
+          # one explicit place for both, the emulator can't find the AVD
+          export ANDROID_AVD_HOME="$RUNNER_TEMP/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          echo no | "$TOOLS/avdmanager" create avd -n ci -k "$IMAGE" --force
+          nohup "$ANDROID_HOME/emulator/emulator" -avd ci -no-window -no-audio -no-boot-anim -no-snapshot \
+            -memory 4096 -gpu swiftshader_indirect > "$RUNNER_TEMP/emulator.log" 2>&1 &
+          EMULATOR=$!
+          failed() { echo "$1"; tail -50 "$RUNNER_TEMP/emulator.log"; exit 1; }
+          ADB="$ANDROID_HOME/platform-tools/adb"
+          booted() { [ "$(timeout 10 "$ADB" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ]; }
+          for _ in $(seq 120); do
+            booted && break
+            kill -0 "$EMULATOR" 2>/dev/null || failed "the emulator exited"
+            sleep 5
+          done
+          booted || failed "the emulator did not boot"
+
+      - name: Checks on the emulator
+        run: scripts/android-check.sh
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: webdemorune-android
+          path: dist/webdemorune-android.zip
+          if-no-files-found: error
+
   release:
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: build
+    needs: [build, android]
     runs-on: ubuntu-24.04
     permissions:
       contents: write
@@ -153,7 +203,7 @@ jobs:
           cd artifacts
           ls -l
           shopt -s nullglob; zips=(webdemorune-*.zip)
-          [ "${#zips[@]}" = 3 ] || { echo "expected 3 zips, found ${#zips[@]}"; exit 1; }
+          [ "${#zips[@]}" = 4 ] || { echo "expected 4 zips, found ${#zips[@]}"; exit 1; }
           sha256sum webdemorune-*.zip > SHA256SUMS
           cat SHA256SUMS
           # A release made by hand from GitHub's release page (which also makes the tag) keeps its
