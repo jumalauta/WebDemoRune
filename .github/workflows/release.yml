@@ -155,15 +155,25 @@ jobs:
           sudo udevadm trigger --name-match=kvm
           TOOLS="$ANDROID_HOME/cmdline-tools/latest/bin"
           IMAGE="system-images;android-34;google_apis;x86_64"
-          yes | "$TOOLS/sdkmanager" --install emulator "$IMAGE" >/dev/null
+          # Not `yes | sdkmanager`: under pipefail, yes's broken pipe would fail the step
+          "$TOOLS/sdkmanager" --install emulator "$IMAGE" < <(yes 2>/dev/null) >/dev/null
+          # The runner sets XDG_CONFIG_HOME, which avdmanager follows and the emulator doesn't: without
+          # one explicit place for both, the emulator can't find the AVD
+          export ANDROID_AVD_HOME="$RUNNER_TEMP/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
           echo no | "$TOOLS/avdmanager" create avd -n ci -k "$IMAGE" --force
           nohup "$ANDROID_HOME/emulator/emulator" -avd ci -no-window -no-audio -no-boot-anim -no-snapshot \
             -memory 4096 -gpu swiftshader_indirect > "$RUNNER_TEMP/emulator.log" 2>&1 &
+          EMULATOR=$!
+          failed() { echo "$1"; tail -50 "$RUNNER_TEMP/emulator.log"; exit 1; }
           ADB="$ANDROID_HOME/platform-tools/adb"
-          timeout 300 "$ADB" wait-for-device
-          booted() { [ "$("$ADB" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ]; }
-          for _ in $(seq 120); do booted && break; sleep 5; done
-          booted || { tail -50 "$RUNNER_TEMP/emulator.log"; exit 1; }
+          booted() { [ "$(timeout 10 "$ADB" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ]; }
+          for _ in $(seq 120); do
+            booted && break
+            kill -0 "$EMULATOR" 2>/dev/null || failed "the emulator exited"
+            sleep 5
+          done
+          booted || failed "the emulator did not boot"
 
       - name: Checks on the emulator
         run: scripts/android-check.sh
